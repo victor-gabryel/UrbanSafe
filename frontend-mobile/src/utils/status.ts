@@ -9,8 +9,8 @@ export const ROTULO_STATUS: Record<StatusOcorrencia, string> = {
 };
 
 export const COR_STATUS: Record<StatusOcorrencia, { fg: string; bg: string }> = {
-  PENDENTE: { fg: colors.warning, bg: '#FFF4E0' },
-  PUBLICADA: { fg: colors.success, bg: '#E8F5E9' },
+  PENDENTE: { fg: '#B45309', bg: '#FEF3C7' },
+  PUBLICADA: { fg: '#15803D', bg: '#DCFCE7' },
   REJEITADA: { fg: colors.danger, bg: '#FDECEC' },
   OCULTA: { fg: colors.muted, bg: '#EEF1F6' },
 };
@@ -45,3 +45,8 @@ export const ROTULO_BOTAO_ACAO: Record<AcaoModeracao, string> = {
   SOLICITAR_CORRECAO: 'Solicitar correção',
   OCULTAR_TEMPORARIAMENTE: 'Ocultar temporariamente',
 };
+
+/** Gravidade exibida no protótipo (grave/moderado/leve), derivada da relevância real do backend. */
+export const ROTULO_SEVERIDADE: Record<Relevancia, string> = { ALTA: 'Grave', MEDIA: 'Moderado', BAIXA: 'Leve' };
+export const COR_RELEVANCIA: Record<Relevancia, string> = { ALTA: '#DC2626', MEDIA: '#D97706', BAIXA: '#16A34A' };
+export const PERCENTUAL_RELEVANCIA: Record<Relevancia, number> = { ALTA: 90, MEDIA: 60, BAIXA: 30 };

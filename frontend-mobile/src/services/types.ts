@@ -46,6 +46,11 @@ export interface MarcadorMapa {
   status: StatusOcorrencia;
   relevancia: string | null;
   dataOcorrencia: string | null;
+  /** Fim da validade do marcador (nunca renovada automaticamente). */
+  marcadorExpiraEm?: string | null;
+  situacaoMarcador?: SituacaoMarcador;
+  /** RAPIDA_VOZ: alerta de 24 h; o horário do alerta é marcadorExpiraEm - 24 h. */
+  modalidade?: 'PADRAO' | 'RAPIDA_TERCEIRO' | 'RAPIDA_VOZ';
 }
 
 export interface MapaOcorrencias {
@@ -84,6 +89,10 @@ export interface Ocorrencia {
   /** Preenchido pelo backend só para o autor, GESTOR e ADMINISTRADOR. */
   autorId?: number | null;
   relevancia?: Relevancia | null;
+  marcadorExpiraEm?: string | null;
+  situacaoMarcador?: SituacaoMarcador;
+  totalRenovacoes?: number;
+  maxRenovacoes?: number;
 }
 
 export interface Pagina<T> {
@@ -190,6 +199,8 @@ export interface Midia {
   dataEnvio: string;
   /** Rota autenticada, relativa ao backend (ex.: /api/ocorrencias/42/midias/7/arquivo). */
   arquivoUrl: string;
+  /** RELATO ou EVIDENCIA_RENOVACAO. */
+  finalidade?: 'RELATO' | 'EVIDENCIA_RENOVACAO';
 }
 
 export interface FiltrosGestao {
@@ -230,4 +241,86 @@ export interface AtualizarTipoPayload {
   categoria?: string;
   ativo?: boolean;
   exigeRevisao?: boolean;
+}
+
+export type SituacaoMarcador = 'SEM_MARCADOR' | 'ATIVO' | 'ATIVO_JANELA_RENOVACAO' | 'EXPIRADO';
+
+export interface Notificacao {
+  id: number;
+  tipo: 'MARCADOR_PROXIMO_VENCIMENTO' | 'MARCADOR_EXPIRADO' | 'RENOVACAO_APROVADA' | 'RENOVACAO_REJEITADA';
+  ocorrenciaId: number | null;
+  titulo: string;
+  mensagem: string;
+  criadaEm: string;
+  lida: boolean;
+}
+
+export interface Renovacao {
+  id: number;
+  ocorrenciaId: number;
+  tipo: 'EDICAO' | 'RENOVACAO';
+  status: 'PENDENTE' | 'APLICADA' | 'REJEITADA';
+  observacao: string | null;
+  midiaIds: number[];
+  ocorrenciaEvidenciaId: number | null;
+  prazoAnterior: string | null;
+  prazoNovo: string | null;
+  dataSolicitacao: string;
+  dataDecisao: string | null;
+  justificativaDecisao: string | null;
+  excecao: boolean;
+}
+
+export interface ConfiguracaoVoz {
+  configurada: boolean;
+  ativo: boolean;
+  palavraChave: string | null;
+  dataAtualizacao: string | null;
+}
+
+export interface ChamadoEmergencia {
+  id: number;
+  status: 'ACIONADA' | 'RECEBIDA' | 'ENCAMINHADA' | 'EM_ATENDIMENTO' | 'ENCERRADA' | 'CANCELADA' | 'FALHA';
+  latitude: number;
+  longitude: number;
+  dataAcionamento: string;
+  tipoOcorrenciaId: number | null;
+  descricao: string | null;
+  ocorrenciaId: number | null;
+  marcadorExpiraEm: string | null;
+  aviso: string;
+}
+
+/** Consulta de rota gravada no histórico do usuário (GET /api/rotas), sem geometria. */
+export interface RotaResumo {
+  id: number;
+  origem: string | null;
+  destino: string | null;
+  origemLatitude: number;
+  origemLongitude: number;
+  destinoLatitude: number;
+  destinoLongitude: number;
+  distancia: number | null;
+  tempoEstimado: number | null;
+  indiceExposicao: number | null;
+  dataCalculo: string;
+}
+
+/** GET /api/admin/configuracoes — parâmetros operacionais vigentes (somente leitura). */
+export interface Configuracao {
+  midiasMaxPorOcorrencia: number;
+  midiasMaxBytesImagem: number;
+  midiasMaxBytesVideo: number;
+  midiasMaxBytesAudio: number;
+  midiasMaxBytesDocumento: number;
+  mapaMaxMarcadores: number;
+  mapaMaxLadoBboxGraus: number;
+  mapaCalorMaxCelulas: number;
+  rotasDistanciaMaximaKm: number;
+  rotasExposicaoDistanciaMetros: number;
+  rotasExposicaoPeriodoDias: number;
+  rotasExposicaoMeiaVidaDias: number;
+  emergenciaDuracaoMarcadorHoras: number;
+  jwtAccessExpiracaoMinutos: number;
+  jwtRefreshExpiracaoDias: number;
 }

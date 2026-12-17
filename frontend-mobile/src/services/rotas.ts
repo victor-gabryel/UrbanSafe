@@ -1,5 +1,5 @@
 import { http } from './http';
-import type { PerfilDeslocamento, PontoRota, RotaCalculada } from './types';
+import type { Pagina, PerfilDeslocamento, PontoRota, RotaCalculada, RotaResumo } from './types';
 
 export const rotasApi = {
   /** Público: funciona sem login; com login a consulta é gravada no histórico. */
@@ -11,4 +11,8 @@ export const rotasApi = {
         { timeout: 30000 },
       )
       .then((r) => r.data),
+  /** Histórico do próprio usuário (exige login). */
+  historico: (page = 1, limit = 5) =>
+    http.get<Pagina<RotaResumo>>('/api/rotas', { params: { page, limit } }).then((r) => r.data),
+  excluir: (id: number) => http.delete(`/api/rotas/${id}`).then(() => undefined),
 };

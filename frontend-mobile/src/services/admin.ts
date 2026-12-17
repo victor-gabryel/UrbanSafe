@@ -1,6 +1,7 @@
 import { http } from './http';
 import type {
   AtualizarTipoPayload,
+  Configuracao,
   NovoTipoPayload,
   Pagina,
   RegistroAuditoria,
@@ -19,8 +20,8 @@ export const adminApi = {
   alterarStatusUsuario: (id: number, ativo: boolean) =>
     http.patch<UsuarioAdmin>(`/api/admin/usuarios/${id}/status`, { ativo }).then((r) => r.data),
 
-  /** PATCH /api/admin/usuarios/{id}/perfil — USUARIO, GESTOR ou ADMINISTRADOR. */
-  alterarPerfilUsuario: (id: number, perfil: 'USUARIO' | 'GESTOR' | 'ADMINISTRADOR') =>
+  /** PATCH /api/admin/usuarios/{id}/perfil — USUARIO ou GESTOR (ADMINISTRADOR é recusado com 403 pelo backend). */
+  alterarPerfilUsuario: (id: number, perfil: 'USUARIO' | 'GESTOR') =>
     http.patch<Usuario>(`/api/admin/usuarios/${id}/perfil`, { perfil }).then((r) => r.data),
 
   /** GET /api/admin/auditoria */
@@ -39,4 +40,7 @@ export const adminApi = {
 
   /** DELETE /api/tipos-ocorrencia/{id} — exclusão lógica (desativa). */
   desativarTipo: (id: number) => http.delete(`/api/tipos-ocorrencia/${id}`),
+
+  /** GET /api/admin/configuracoes — parâmetros operacionais (somente leitura). */
+  configuracoes: () => http.get<Configuracao>('/api/admin/configuracoes').then((r) => r.data),
 };
