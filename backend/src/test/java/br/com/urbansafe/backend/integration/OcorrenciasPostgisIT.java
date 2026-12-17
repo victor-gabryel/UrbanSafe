@@ -345,6 +345,13 @@ class OcorrenciasPostgisIT {
                 mvc.perform(patch("/api/admin/usuarios/{id}/perfil", admin.getId()).header("Authorization", tAdmin)
                                 .contentType(MediaType.APPLICATION_JSON).content("{\"perfil\":\"USUARIO\"}"))
                                 .andExpect(status().isForbidden());
+                // regra de segurança: o administrador NÃO concede ADMINISTRADOR (mesmo por requisição direta à API)
+                mvc.perform(patch("/api/admin/usuarios/{id}/perfil", outro.getId()).header("Authorization", tAdmin)
+                                .contentType(MediaType.APPLICATION_JSON).content("{\"perfil\":\"ADMINISTRADOR\"}"))
+                                .andExpect(status().isForbidden());
+                mvc.perform(patch("/api/admin/usuarios/{id}/perfil", outro.getId()).header("Authorization", tAdmin)
+                                .contentType(MediaType.APPLICATION_JSON).content(alvo))
+                                .andExpect(status().isOk());
                 mvc.perform(patch("/api/admin/usuarios/{id}/perfil", outro.getId()).header("Authorization", tAdmin)
                                 .contentType(MediaType.APPLICATION_JSON).content("{\"perfil\":\"SUPER\"}"))
                                 .andExpect(status().isBadRequest());

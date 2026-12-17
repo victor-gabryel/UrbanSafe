@@ -49,7 +49,7 @@ class MapaServiceTest {
 
     private static MapaOcorrenciaResponse marcador(int id) {
         return new MapaOcorrenciaResponse(id, 1, "Furto", "t" + id, new BigDecimal("-8.05"),
-                new BigDecimal("-34.88"), StatusOcorrencia.PUBLICADA, null, null);
+                new BigDecimal("-34.88"), StatusOcorrencia.PUBLICADA, null, null, null, "ATIVO", "PADRAO");
     }
 
     @Test

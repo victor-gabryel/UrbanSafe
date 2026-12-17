@@ -108,4 +108,24 @@ class AdministracaoServiceTest {
                 () -> service.alterarPerfil(ADMIN, 77, new AlterarPerfilRequest("GESTOR")));
         assertEquals(HttpStatus.NOT_FOUND, e.getStatus());
     }
+
+    @Test
+    void administradorNaoConcedePerfilAdministradorNemPorSinonimoOuCaixa() {
+        alvo(5, "USUARIO");
+        for (String valor : new String[] { "ADMINISTRADOR", "administrador", " Administrador " }) {
+            ApiException e = assertThrows(ApiException.class,
+                    () -> service.alterarPerfil(ADMIN, 5, new AlterarPerfilRequest(valor)));
+            assertEquals(HttpStatus.FORBIDDEN, e.getStatus());
+        }
+        verify(usuarioRepository, never()).save(any());
+        verify(auditoria, never()).registrar(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void gestorNaoPromoveNinguemNemAGestor() {
+        alvo(5, "USUARIO");
+        ApiException e = assertThrows(ApiException.class,
+                () -> service.alterarPerfil(GESTOR, 5, new AlterarPerfilRequest("GESTOR")));
+        assertEquals(HttpStatus.FORBIDDEN, e.getStatus());
+    }
 }

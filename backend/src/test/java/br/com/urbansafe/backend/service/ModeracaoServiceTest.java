@@ -23,6 +23,7 @@ import br.com.urbansafe.backend.entity.AcaoModeracao;
 import br.com.urbansafe.backend.entity.Moderacao;
 import br.com.urbansafe.backend.entity.Ocorrencia;
 import br.com.urbansafe.backend.entity.StatusOcorrencia;
+import br.com.urbansafe.backend.entity.TipoOcorrencia;
 import br.com.urbansafe.backend.exception.ApiException;
 import br.com.urbansafe.backend.repository.ModeracaoRepository;
 import br.com.urbansafe.backend.repository.OcorrenciaRepository;
@@ -55,6 +56,7 @@ class ModeracaoServiceTest {
         Ocorrencia o = new Ocorrencia();
         ReflectionTestUtils.setField(o, "id", 1);
         o.setUsuarioId(autorId);
+        o.setTipo(new TipoOcorrencia());
         o.setStatus(status);
         when(ocorrenciaRepository.findByIdAndExcluidaEmIsNull(1)).thenReturn(Optional.of(o));
         return o;
