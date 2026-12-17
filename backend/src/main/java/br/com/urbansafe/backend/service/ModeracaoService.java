@@ -1,5 +1,7 @@
 package br.com.urbansafe.backend.service;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -16,6 +18,7 @@ import br.com.urbansafe.backend.exception.ApiException;
 import br.com.urbansafe.backend.repository.ModeracaoRepository;
 import br.com.urbansafe.backend.repository.OcorrenciaRepository;
 import br.com.urbansafe.backend.security.UsuarioPrincipal;
+import br.com.urbansafe.backend.util.MarcadorPrazo;
 
 /**
  * Fluxo de moderação. É o ÚNICO caminho para alterar o status de uma ocorrência. Cada decisão gera um
@@ -65,6 +68,12 @@ public class ModeracaoService {
 
         StatusOcorrencia novo = acao.getStatusResultante();
         ocorrencia.setStatus(novo);
+        // Ao publicar pela primeira vez nasce o prazo do marcador (escopo 16.2.2). Republicar uma ocorrência
+        // OCULTA mantém o prazo em curso: aprovar NÃO é renovar.
+        if (novo == StatusOcorrencia.PUBLICADA && ocorrencia.getMarcadorExpiraEm() == null) {
+            ocorrencia.setMarcadorExpiraEm(MarcadorPrazo.prazoInicial(ocorrencia.getDataOcorrencia(),
+                    OffsetDateTime.now(ZoneOffset.UTC), ocorrencia.getTipo().getDuracaoMarcadorDias()));
+        }
         ocorrenciaRepository.saveAndFlush(ocorrencia);
 
         Moderacao moderacao = moderacaoRepository.save(

@@ -17,11 +17,12 @@ public record MidiaResponse(
         String descricao,
         long tamanhoBytes,
         OffsetDateTime dataEnvio,
-        @Schema(example = "/api/ocorrencias/42/midias/7/arquivo") String arquivoUrl) {
+        @Schema(example = "/api/ocorrencias/42/midias/7/arquivo") String arquivoUrl,
+        @Schema(description = "RELATO ou EVIDENCIA_RENOVACAO", example = "RELATO") String finalidade) {
 
     public static MidiaResponse de(MidiaOcorrencia m) {
         return new MidiaResponse(m.getId(), m.getOcorrenciaId(), m.getTipo(), m.getTipoConteudo(),
                 m.getNomeArquivo(), m.getDescricao(), m.getTamanhoBytes(), m.getDataEnvio(),
-                "/api/ocorrencias/" + m.getOcorrenciaId() + "/midias/" + m.getId() + "/arquivo");
+                "/api/ocorrencias/" + m.getOcorrenciaId() + "/midias/" + m.getId() + "/arquivo", m.getFinalidade());
     }
 }

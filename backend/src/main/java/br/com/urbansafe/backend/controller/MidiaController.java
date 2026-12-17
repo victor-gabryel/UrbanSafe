@@ -75,6 +75,23 @@ public class MidiaController {
                                 .body(criada);
         }
 
+        @Operation(summary = "Enviar nova mídia como evidência de renovação (multipart/form-data)", description = "Perfil: somente o autor, "
+                        + "com ocorrência PUBLICADA, marcador não removido e não vencido. A mídia só renova o marcador quando "
+                        + "anexada a um pedido em POST /api/ocorrencias/{id}/renovacoes e aprovada por um moderador.")
+        @ApiResponse(responseCode = "201", description = "Evidência enviada")
+        @ApiResponse(responseCode = "403", description = "Somente o autor pode enviar")
+        @ApiResponse(responseCode = "409", description = "Ocorrência não publicada, marcador removido/vencido ou limite de mídias")
+        @PostMapping(value = "/evidencia", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        public ResponseEntity<MidiaResponse> adicionarEvidencia(
+                        @AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable Integer ocorrenciaId,
+                        @RequestPart("arquivo") MultipartFile arquivo,
+                        @Parameter(description = "Descrição opcional (até 500 caracteres)") @RequestParam(name = "descricao", required = false) String descricao) {
+                MidiaResponse criada = midiaService.adicionarEvidencia(principal, ocorrenciaId, arquivo, descricao);
+                return ResponseEntity
+                                .created(URI.create("/api/ocorrencias/" + ocorrenciaId + "/midias/" + criada.id()))
+                                .body(criada);
+        }
+
         @Operation(summary = "Remover mídia (remoção lógica)", description = "Perfis: autor enquanto a ocorrência está PENDENTE; GESTOR e ADMINISTRADOR em qualquer status.")
         @ApiResponse(responseCode = "204", description = "Mídia removida")
         @ApiResponse(responseCode = "401", description = "Não autenticado")

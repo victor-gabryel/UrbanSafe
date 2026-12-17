@@ -88,6 +88,31 @@ public class Ocorrencia {
     @Column(name = "excluida_por")
     private Integer excluidaPor;
 
+    /** Fim da exibição do marcador. Nulo enquanto não publicada. Só avança por renovação legítima. */
+    @Column(name = "marcador_expira_em")
+    private OffsetDateTime marcadorExpiraEm;
+
+    /** Preenchido quando o AUTOR remove o marcador; nada é apagado. */
+    @Column(name = "removido_em")
+    private OffsetDateTime removidoEm;
+
+    @Column(name = "total_renovacoes", nullable = false)
+    private int totalRenovacoes = 0;
+
+    @Column(name = "ultima_renovacao_em")
+    private OffsetDateTime ultimaRenovacaoEm;
+
+    /** PADRAO, RAPIDA_TERCEIRO ou RAPIDA_VOZ (escopo 16.3.1). */
+    @Column(name = "modalidade", nullable = false, length = 20)
+    private String modalidade = "PADRAO";
+
+    /** Chamado de emergência privado associado (denúncia por voz). */
+    @Column(name = "chamado_id")
+    private Integer chamadoId;
+
+    @Column(name = "primeira_edicao_livre_em")
+    private OffsetDateTime primeiraEdicaoLivreEm;
+
     public Ocorrencia() {
     }
 
@@ -220,5 +245,71 @@ public class Ocorrencia {
 
     public Integer getExcluidaPor() {
         return excluidaPor;
+    }
+
+    public OffsetDateTime getMarcadorExpiraEm() {
+        return marcadorExpiraEm;
+    }
+
+    public void setMarcadorExpiraEm(OffsetDateTime marcadorExpiraEm) {
+        this.marcadorExpiraEm = marcadorExpiraEm;
+    }
+
+    public OffsetDateTime getRemovidoEm() {
+        return removidoEm;
+    }
+
+    public boolean isMarcadorRemovido() {
+        return removidoEm != null;
+    }
+
+    public void removerMarcador() {
+        this.removidoEm = OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
+    public int getTotalRenovacoes() {
+        return totalRenovacoes;
+    }
+
+    public OffsetDateTime getUltimaRenovacaoEm() {
+        return ultimaRenovacaoEm;
+    }
+
+    /** Aplica uma renovação aprovada: novo prazo, contador e data. Chamado somente pelo MarcadorService. */
+    public void aplicarRenovacao(OffsetDateTime novoPrazo, OffsetDateTime quando, boolean contaNoLimite) {
+        this.marcadorExpiraEm = novoPrazo;
+        this.ultimaRenovacaoEm = quando;
+        if (contaNoLimite) {
+            this.totalRenovacoes++;
+        }
+    }
+
+    /** Início do ciclo atual: evidência só é "nova" se for posterior a este instante. */
+    public OffsetDateTime inicioDoCiclo() {
+        return ultimaRenovacaoEm != null && ultimaRenovacaoEm.isAfter(dataCadastro) ? ultimaRenovacaoEm : dataCadastro;
+    }
+
+    public String getModalidade() {
+        return modalidade;
+    }
+
+    public void setModalidade(String modalidade) {
+        this.modalidade = modalidade;
+    }
+
+    public Integer getChamadoId() {
+        return chamadoId;
+    }
+
+    public void setChamadoId(Integer chamadoId) {
+        this.chamadoId = chamadoId;
+    }
+
+    public OffsetDateTime getPrimeiraEdicaoLivreEm() {
+        return primeiraEdicaoLivreEm;
+    }
+
+    public void usarPrimeiraEdicaoLivre() {
+        this.primeiraEdicaoLivreEm = OffsetDateTime.now(ZoneOffset.UTC);
     }
 }

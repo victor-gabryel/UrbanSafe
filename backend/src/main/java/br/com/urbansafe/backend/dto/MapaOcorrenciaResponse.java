@@ -22,5 +22,8 @@ public record MapaOcorrenciaResponse(
                 BigDecimal longitude,
                 StatusOcorrencia status,
                 Relevancia relevancia,
-                OffsetDateTime dataOcorrencia) {
+                OffsetDateTime dataOcorrencia,
+                @Schema(description = "Fim da validade do marcador") OffsetDateTime marcadorExpiraEm,
+                @Schema(description = "ATIVO ou ATIVO_JANELA_RENOVACAO (o mapa só traz marcadores ativos por padrão)") String situacaoMarcador,
+                @Schema(description = "PADRAO, RAPIDA_TERCEIRO ou RAPIDA_VOZ. Nas rápidas, o rótulo de tempo vem de marcadorExpiraEm - 24h") String modalidade) {
 }

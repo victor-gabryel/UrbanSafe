@@ -18,6 +18,7 @@ import br.com.urbansafe.backend.dto.PontoCalorResponse;
 import br.com.urbansafe.backend.entity.Relevancia;
 import br.com.urbansafe.backend.entity.StatusOcorrencia;
 import br.com.urbansafe.backend.util.BoundingBox;
+import br.com.urbansafe.backend.util.MarcadorPrazo;
 
 /**
  * Consultas de leitura que dependem do PostGIS. Todo filtro espacial é
@@ -56,13 +57,15 @@ public class OcorrenciaConsultaRepository {
 
     public List<OcorrenciaResponse> listar(FiltroOcorrencia filtro, Escopo escopo, int limite, long deslocamento) {
         MapSqlParameterSource p = new MapSqlParameterSource();
-        String where = condicoes(filtro, escopo, p);
+        String where = condicoes(filtro, escopo, p, true);
         p.addValue("limite", limite);
         p.addValue("deslocamento", deslocamento);
 
         String sql = "SELECT o.id, o.usuario_id, o.tipo_ocorrencia_id, t.nome AS tipo_nome, t.categoria AS tipo_categoria,"
                 + " o.titulo, o.descricao, o.latitude, o.longitude, o.endereco, o.data_ocorrencia,"
-                + " o.data_cadastro, o.data_atualizacao, o.status, o.relevancia, o.anonimato"
+                + " o.data_cadastro, o.data_atualizacao, o.status, o.relevancia, o.anonimato,"
+                + " o.marcador_expira_em, o.removido_em, o.total_renovacoes, t.duracao_marcador_dias,"
+                + " t.extensao_renovacao_dias, t.max_renovacoes"
                 + ORIGEM + "WHERE " + where
                 + " ORDER BY o.data_cadastro DESC, o.id DESC LIMIT :limite OFFSET :deslocamento";
 
@@ -71,18 +74,19 @@ public class OcorrenciaConsultaRepository {
 
     public long contar(FiltroOcorrencia filtro, Escopo escopo) {
         MapSqlParameterSource p = new MapSqlParameterSource();
-        String where = condicoes(filtro, escopo, p);
+        String where = condicoes(filtro, escopo, p, true);
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + ORIGEM + "WHERE " + where, p, Long.class);
         return total == null ? 0L : total;
     }
 
     public List<MapaOcorrenciaResponse> marcadores(FiltroOcorrencia filtro, Escopo escopo, int limite) {
         MapSqlParameterSource p = new MapSqlParameterSource();
-        String where = condicoes(filtro, escopo, p);
+        String where = condicoes(filtro, escopo, p, true);
         p.addValue("limite", limite);
 
         String sql = "SELECT o.id, o.tipo_ocorrencia_id, t.nome AS tipo_nome, o.titulo, o.latitude, o.longitude,"
-                + " o.status, o.relevancia, o.data_ocorrencia"
+                + " o.status, o.relevancia, o.data_ocorrencia, o.marcador_expira_em, o.removido_em,"
+                + " o.total_renovacoes, o.modalidade, t.duracao_marcador_dias, t.extensao_renovacao_dias"
                 + ORIGEM + "WHERE " + where
                 + " ORDER BY COALESCE(o.data_ocorrencia, o.data_cadastro) DESC, o.id DESC LIMIT :limite";
 
@@ -95,7 +99,19 @@ public class OcorrenciaConsultaRepository {
                 rs.getBigDecimal("longitude"),
                 StatusOcorrencia.valueOf(rs.getString("status")),
                 Relevancia.valueOf(rs.getString("relevancia")),
-                rs.getObject("data_ocorrencia", OffsetDateTime.class)));
+                rs.getObject("data_ocorrencia", OffsetDateTime.class),
+                rs.getObject("marcador_expira_em", OffsetDateTime.class),
+                situacao(rs),
+                rs.getString("modalidade")));
+    }
+
+    /** Situação do marcador calculada na consulta (sem coluna própria, escopo 16.2.3). */
+    private static String situacao(ResultSet rs) throws SQLException {
+        int ciclo = MarcadorPrazo.cicloDias(rs.getInt("total_renovacoes"), rs.getInt("duracao_marcador_dias"),
+                rs.getInt("extensao_renovacao_dias"));
+        return MarcadorPrazo.situacao(StatusOcorrencia.PUBLICADA.name().equals(rs.getString("status")),
+                rs.getObject("removido_em") != null, rs.getObject("marcador_expira_em", OffsetDateTime.class),
+                OffsetDateTime.now(java.time.ZoneOffset.UTC), ciclo).name();
     }
 
     /**
@@ -104,7 +120,7 @@ public class OcorrenciaConsultaRepository {
      */
     public List<PontoCalorResponse> calor(FiltroOcorrencia filtro, Escopo escopo, double celulaGraus, int limite) {
         MapSqlParameterSource p = new MapSqlParameterSource();
-        String where = condicoes(filtro, escopo, p);
+        String where = condicoes(filtro, escopo, p, false);
         p.addValue("celula", celulaGraus);
         p.addValue("limite", limite);
 
@@ -148,7 +164,7 @@ public class OcorrenciaConsultaRepository {
                 + " o.data_atualizacao, ST_Distance(o.localizacao, r.g) AS distancia"
                 + " FROM ocorrencias o"
                 + " CROSS JOIN (SELECT CAST(ST_SetSRID(ST_GeomFromGeoJSON(CAST(:linha AS text)), 4326) AS geography) AS g) r"
-                + " WHERE o.excluida_em IS NULL"
+                + " WHERE o.excluida_em IS NULL AND o.removido_em IS NULL"
                 + " AND o.status = CAST('PUBLICADA' AS status_ocorrencia)"
                 + " AND COALESCE(o.data_ocorrencia, o.data_cadastro) >= :desde"
                 + " AND ST_DWithin(o.localizacao, r.g, :raio)"
@@ -171,9 +187,25 @@ public class OcorrenciaConsultaRepository {
 
     // ---------------------------------------------------------------------------------------------
 
-    private String condicoes(FiltroOcorrencia f, Escopo e, MapSqlParameterSource p) {
+    /**
+     * @param apenasAtivos aplica a regra de visibilidade do marcador (escopo 16.2.1): relato PUBLICADO só aparece com
+     *                     marcador não removido e com prazo vigente, a menos que o filtro de período seja informado
+     *                     (aí os expirados entram, identificados pela situação) ou que a consulta seja "minhas".
+     *                     O mapa de calor passa false: expirados seguem compondo-o com peso temporal, mas
+     *                     marcadores removidos pelo autor nunca entram.
+     */
+    private String condicoes(FiltroOcorrencia f, Escopo e, MapSqlParameterSource p, boolean apenasAtivos) {
         List<String> c = new ArrayList<>();
         c.add("o.excluida_em IS NULL");
+        boolean propriasDoAutor = f.apenasMinhas() && !e.mapa();
+        if (!propriasDoAutor && !(e.equipe() && !e.mapa())) {
+            // Marcador removido pelo autor nunca é público (equipe fora do mapa continua vendo para moderar).
+            c.add("o.removido_em IS NULL");
+        }
+        boolean periodoExplicito = f.dataInicio() != null || f.dataFim() != null;
+        if (apenasAtivos && !propriasDoAutor && !(e.equipe() && !e.mapa()) && !periodoExplicito) {
+            c.add("(o.status <> CAST('PUBLICADA' AS status_ocorrencia) OR o.marcador_expira_em > CURRENT_TIMESTAMP)");
+        }
 
         if (e.mapa()) {
             // Mapa público: somente PUBLICADA; GESTOR/ADMINISTRADOR podem pedir outro
@@ -247,6 +279,10 @@ public class OcorrenciaConsultaRepository {
                 StatusOcorrencia.valueOf(rs.getString("status")),
                 Relevancia.valueOf(rs.getString("relevancia")),
                 rs.getBoolean("anonimato"),
-                mostrarAutor ? autor : null);
+                mostrarAutor ? autor : null,
+                rs.getObject("marcador_expira_em", OffsetDateTime.class),
+                situacao(rs),
+                rs.getInt("total_renovacoes"),
+                rs.getInt("max_renovacoes"));
     }
 }

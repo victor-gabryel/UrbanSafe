@@ -64,22 +64,48 @@ public class MidiaService {
 
     @Transactional(readOnly = true)
     public List<MidiaResponse> listar(UsuarioPrincipal principal, Integer ocorrenciaId) {
-        acesso.carregarVisivel(principal, ocorrenciaId);
+        Ocorrencia ocorrencia = acesso.carregarVisivel(principal, ocorrenciaId);
+        boolean veEvidencias = podeVerEvidencias(principal, ocorrencia);
         return midiaRepository.findByOcorrenciaIdAndRemovidaEmIsNullOrderByIdAsc(ocorrenciaId).stream()
+                .filter(m -> veEvidencias || !m.isEvidenciaRenovacao())
                 .map(MidiaResponse::de)
                 .toList();
     }
 
-    /** Somente o AUTOR adiciona mídias, e apenas enquanto a ocorrência está PENDENTE. */
+    /** Somente o AUTOR adiciona mídias do relato, e apenas enquanto a ocorrência está PENDENTE. */
     @Transactional
     public MidiaResponse adicionar(UsuarioPrincipal principal, Integer ocorrenciaId, MultipartFile arquivo,
             String descricao) {
+        return adicionarInterno(principal, ocorrenciaId, arquivo, descricao, false);
+    }
+
+    /**
+     * Evidência de renovação: o AUTOR envia uma NOVA mídia que confirma que a região continua perigosa, para
+     * anexá-la a um pedido de renovação (POST /api/ocorrencias/{id}/renovacoes). Só vale para marcador PUBLICADO,
+     * não removido e ainda não vencido: depois do vencimento a confirmação exige um novo registro.
+     */
+    @Transactional
+    public MidiaResponse adicionarEvidencia(UsuarioPrincipal principal, Integer ocorrenciaId, MultipartFile arquivo,
+            String descricao) {
+        return adicionarInterno(principal, ocorrenciaId, arquivo, descricao, true);
+    }
+
+    private MidiaResponse adicionarInterno(UsuarioPrincipal principal, Integer ocorrenciaId, MultipartFile arquivo,
+            String descricao, boolean evidencia) {
         Ocorrencia ocorrencia = acesso.carregarVisivel(principal, ocorrenciaId);
 
         if (!acesso.ehAutor(principal, ocorrencia)) {
             throw ApiException.forbidden("Somente o autor pode adicionar mídias à ocorrência.");
         }
-        if (ocorrencia.getStatus() != StatusOcorrencia.PENDENTE) {
+        if (evidencia) {
+            if (ocorrencia.getStatus() != StatusOcorrencia.PUBLICADA || ocorrencia.isMarcadorRemovido()) {
+                throw ApiException.conflict("A evidência de renovação só vale para ocorrência PUBLICADA com marcador não removido.");
+            }
+            if (br.com.urbansafe.backend.util.MarcadorPrazo.expirado(ocorrencia.getMarcadorExpiraEm(),
+                    java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC))) {
+                throw ApiException.conflict("O marcador já venceu. Registre uma nova ocorrência para confirmar a situação.");
+            }
+        } else if (ocorrencia.getStatus() != StatusOcorrencia.PENDENTE) {
             throw ApiException.conflict("Mídias só podem ser adicionadas enquanto a ocorrência está PENDENTE.");
         }
         if (arquivo == null || arquivo.isEmpty()) {
@@ -128,12 +154,13 @@ public class MidiaService {
         midia.setDescricao(descricao == null || descricao.isBlank() ? null : descricao.trim());
         midia.setTipoConteudo(detectado.mime());
         midia.setTamanhoBytes(armazenado.bytes());
+        midia.setFinalidade(evidencia ? MidiaOcorrencia.FINALIDADE_EVIDENCIA : MidiaOcorrencia.FINALIDADE_RELATO);
 
         MidiaOcorrencia salva;
         try {
             salva = midiaRepository.saveAndFlush(midia);
             historicoService.registrar(ocorrenciaId, principal.id(), AcaoHistorico.MIDIA_ADICIONADA, null, null,
-                    "Mídia adicionada (" + detectado.tipo() + ").");
+                    (evidencia ? "Evidência de renovação adicionada (" : "Mídia adicionada (") + detectado.tipo() + ").");
         } catch (RuntimeException e) {
             armazenamento.remover(armazenado.chave()); // não deixa arquivo órfão se o banco falhar
             throw e;
@@ -172,10 +199,18 @@ public class MidiaService {
     /** Download protegido: mesma visibilidade da ocorrência. */
     @Transactional(readOnly = true)
     public ArquivoMidia baixar(UsuarioPrincipal principal, Integer ocorrenciaId, Integer midiaId) {
-        acesso.carregarVisivel(principal, ocorrenciaId);
+        Ocorrencia ocorrencia = acesso.carregarVisivel(principal, ocorrenciaId);
         MidiaOcorrencia midia = midiaRepository.findByIdAndOcorrenciaIdAndRemovidaEmIsNull(midiaId, ocorrenciaId)
                 .orElseThrow(() -> ApiException.notFound("Mídia não encontrada."));
+        if (midia.isEvidenciaRenovacao() && !podeVerEvidencias(principal, ocorrencia)) {
+            throw ApiException.notFound("Mídia não encontrada.");
+        }
         return new ArquivoMidia(midia, armazenamento.carregar(midia.getChaveArmazenamento()));
+    }
+
+    /** Evidência de renovação ainda não analisada não é pública: só o autor e a equipe de moderação a veem. */
+    private boolean podeVerEvidencias(UsuarioPrincipal principal, Ocorrencia ocorrencia) {
+        return principal != null && (principal.isEquipe() || acesso.ehAutor(principal, ocorrencia));
     }
 
     private long limiteBytes(TipoMidia tipo) {

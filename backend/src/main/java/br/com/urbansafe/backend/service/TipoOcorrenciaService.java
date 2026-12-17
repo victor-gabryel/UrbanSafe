@@ -29,7 +29,8 @@ public class TipoOcorrenciaService {
 
     @Transactional(readOnly = true)
     public List<TipoOcorrenciaResponse> listarAtivos() {
-        return repository.findByAtivoTrueOrderByNomeAsc().stream().map(TipoOcorrenciaResponse::de).toList();
+        return repository.findByAtivoTrueOrderByNomeAsc().stream().filter(t -> !t.isReservado())
+                .map(TipoOcorrenciaResponse::de).toList();
     }
 
     /** Tipo inativo só é visível ao ADMINISTRADOR (para os demais, 404), mas continua referenciável por ocorrências antigas. */

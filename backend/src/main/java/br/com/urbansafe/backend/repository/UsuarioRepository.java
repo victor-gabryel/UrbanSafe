@@ -15,6 +15,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    boolean existsByPerfilNome(String nome);
+
     /**
      * Carrega o perfil junto (open-in-view está desligado, então o LAZY não pode
      * ser resolvido depois).

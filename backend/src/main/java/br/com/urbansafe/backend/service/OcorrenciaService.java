@@ -29,6 +29,7 @@ import br.com.urbansafe.backend.repository.OcorrenciaRepository;
 import br.com.urbansafe.backend.repository.TipoOcorrenciaRepository;
 import br.com.urbansafe.backend.security.UsuarioPrincipal;
 import br.com.urbansafe.backend.util.Filtros;
+import br.com.urbansafe.backend.util.MarcadorPrazo;
 
 @Service
 public class OcorrenciaService {
@@ -81,6 +82,10 @@ public class OcorrenciaService {
         ocorrencia.setRelevancia(Relevancia.MEDIA);
         // Tipos que exigem revisão nascem PENDENTES (moderação); os demais são publicados direto.
         ocorrencia.setStatus(tipo.isExigeRevisao() ? StatusOcorrencia.PENDENTE : StatusOcorrencia.PUBLICADA);
+        if (ocorrencia.getStatus() == StatusOcorrencia.PUBLICADA) {
+            ocorrencia.setMarcadorExpiraEm(MarcadorPrazo.prazoInicial(request.dataOcorrencia(),
+                    OffsetDateTime.now(ZoneOffset.UTC), tipo.getDuracaoMarcadorDias()));
+        }
 
         Ocorrencia salva = ocorrenciaRepository.saveAndFlush(ocorrencia);
 
@@ -259,6 +264,9 @@ public class OcorrenciaService {
                 .orElseThrow(() -> ApiException.badRequest("Tipo de ocorrência inexistente."));
         if (!tipo.isAtivo()) {
             throw ApiException.badRequest("Tipo de ocorrência inativo.");
+        }
+        if (tipo.isReservado()) {
+            throw ApiException.badRequest("Este tipo é de uso interno e não pode ser escolhido em um registro comum.");
         }
         return tipo;
     }

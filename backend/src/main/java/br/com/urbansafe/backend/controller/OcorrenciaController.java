@@ -32,6 +32,7 @@ import br.com.urbansafe.backend.dto.PaginaResponse;
 import br.com.urbansafe.backend.entity.StatusOcorrencia;
 import br.com.urbansafe.backend.security.UsuarioPrincipal;
 import br.com.urbansafe.backend.service.HistoricoService;
+import br.com.urbansafe.backend.service.MarcadorService;
 import br.com.urbansafe.backend.service.OcorrenciaService;
 
 @RestController
@@ -43,10 +44,13 @@ import br.com.urbansafe.backend.service.OcorrenciaService;
 public class OcorrenciaController {
     private final OcorrenciaService ocorrenciaService;
     private final HistoricoService historicoService;
+    private final MarcadorService marcadorService;
 
-    public OcorrenciaController(OcorrenciaService ocorrenciaService, HistoricoService historicoService) {
+    public OcorrenciaController(OcorrenciaService ocorrenciaService, HistoricoService historicoService,
+            MarcadorService marcadorService) {
         this.ocorrenciaService = ocorrenciaService;
         this.historicoService = historicoService;
+        this.marcadorService = marcadorService;
     }
 
     @Operation(summary = "Listar ocorrências (paginado, com filtros)", description = "Acesso: público (visitante) ou autenticado. **Visibilidade:** o visitante vê somente as PUBLICADAS; "
@@ -111,8 +115,9 @@ public class OcorrenciaController {
         return ResponseEntity.ok(ocorrenciaService.atualizar(principal, id, request));
     }
 
-    @Operation(summary = "Excluir ocorrência (exclusão lógica)", description = "Perfis: autor enquanto PENDENTE ou REJEITADA; ADMINISTRADOR em qualquer status. GESTOR usa a "
-            + "moderação. O histórico e as mídias são preservados.")
+    @Operation(summary = "Excluir ocorrência ou remover o marcador", description = "Perfis: autor enquanto PENDENTE ou REJEITADA (exclusão lógica); autor de ocorrência PUBLICADA "
+            + "remove o MARCADOR a qualquer momento, sem moderador (removido_em); ADMINISTRADOR exclui em qualquer status. "
+            + "GESTOR usa a moderação. Histórico, mídias e solicitações são preservados.")
     @ApiResponse(responseCode = "204", description = "Ocorrência excluída logicamente")
     @ApiResponse(responseCode = "401", description = "Não autenticado")
     @ApiResponse(responseCode = "403", description = "Sem permissão")
@@ -121,7 +126,7 @@ public class OcorrenciaController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> excluir(
             @AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable Integer id) {
-        ocorrenciaService.excluir(principal, id);
+        marcadorService.remover(principal, id);
         return ResponseEntity.noContent().build();
     }
 

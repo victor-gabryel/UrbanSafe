@@ -10,6 +10,8 @@ public interface TipoOcorrenciaRepository extends JpaRepository<TipoOcorrencia, 
 
     List<TipoOcorrencia> findByAtivoTrueOrderByNomeAsc();
 
+    java.util.Optional<br.com.urbansafe.backend.entity.TipoOcorrencia> findByNomeIgnoreCase(String nome);
+
     boolean existsByNomeIgnoreCase(String nome);
 
     boolean existsByNomeIgnoreCaseAndIdNot(String nome, Integer id);

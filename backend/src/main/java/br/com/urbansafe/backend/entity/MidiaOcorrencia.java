@@ -19,6 +19,9 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "midias_ocorrencia")
 public class MidiaOcorrencia {
 
+    public static final String FINALIDADE_RELATO = "RELATO";
+    public static final String FINALIDADE_EVIDENCIA = "EVIDENCIA_RENOVACAO";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
@@ -53,6 +56,10 @@ public class MidiaOcorrencia {
 
     @Column(name = "data_envio", nullable = false, updatable = false)
     private OffsetDateTime dataEnvio;
+
+    /** RELATO (padrão) ou EVIDENCIA_RENOVACAO (enviada para confirmar que a região continua perigosa). */
+    @Column(name = "finalidade", nullable = false, length = 25)
+    private String finalidade = FINALIDADE_RELATO;
 
     @Column(name = "removida_em")
     private OffsetDateTime removidaEm;
@@ -157,5 +164,17 @@ public class MidiaOcorrencia {
 
     public Integer getRemovidaPor() {
         return removidaPor;
+    }
+
+    public String getFinalidade() {
+        return finalidade;
+    }
+
+    public void setFinalidade(String finalidade) {
+        this.finalidade = finalidade;
+    }
+
+    public boolean isEvidenciaRenovacao() {
+        return FINALIDADE_EVIDENCIA.equals(finalidade);
     }
 }

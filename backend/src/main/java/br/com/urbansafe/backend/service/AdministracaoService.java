@@ -28,6 +28,7 @@ import br.com.urbansafe.backend.security.UsuarioPrincipal;
 public class AdministracaoService {
 
     static final Set<String> PERFIS_VALIDOS = Set.of("USUARIO", "GESTOR", "ADMINISTRADOR");
+    static final String PERFIL_ADMINISTRADOR = "ADMINISTRADOR";
 
     private final UsuarioRepository usuarioRepository;
     private final PerfilRepository perfilRepository;
@@ -91,7 +92,8 @@ public class AdministracaoService {
     }
 
     /**
-     * Altera o perfil de OUTRO usuário. Ninguém altera o próprio perfil (evita auto-promoção e deixar o
+     * Altera o perfil de OUTRO usuário, somente para USUARIO ou GESTOR (ADMINISTRADOR nunca é concedido por aqui).
+     * Ninguém altera o próprio perfil (evita auto-promoção e deixar o
      * sistema sem administrador por engano). O perfil vem do corpo validado, nunca de dados não confiáveis do JWT.
      */
     @Transactional
@@ -107,6 +109,12 @@ public class AdministracaoService {
         }
         if (administrador.id().equals(usuarioId)) {
             throw ApiException.forbidden("Você não pode alterar o seu próprio perfil.");
+        }
+        // Regra de segurança: administrador NÃO concede o perfil ADMINISTRADOR a ninguém. Esse perfil só nasce
+        // pelo mecanismo de implantação (AdministradorInicial, variável ADMIN_BOOTSTRAP_EMAIL).
+        if (PERFIL_ADMINISTRADOR.equals(nomePerfil)) {
+            throw ApiException.forbidden(
+                    "Administradores só podem promover usuários ao perfil GESTOR. O perfil ADMINISTRADOR não pode ser concedido pela API.");
         }
 
         Usuario alvo = usuarioRepository.findComPerfilById(usuarioId)

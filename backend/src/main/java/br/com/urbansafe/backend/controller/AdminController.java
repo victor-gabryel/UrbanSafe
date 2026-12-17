@@ -41,12 +41,12 @@ public class AdminController {
         this.auditoriaService = auditoriaService;
     }
 
-    @Operation(summary = "Alterar o perfil de um usuário", description = "Perfil: ADMINISTRADOR. Perfis possíveis: USUARIO (usuário comum), GESTOR, ADMINISTRADOR. "
+    @Operation(summary = "Alterar o perfil de um usuário", description = "Perfil: ADMINISTRADOR. Perfis concedíveis: USUARIO (usuário comum) e GESTOR; ADMINISTRADOR nunca é concedido pela API (403). "
             + "Não é possível alterar o próprio perfil. A operação é registrada na auditoria.")
     @ApiResponse(responseCode = "200", description = "Perfil alterado")
     @ApiResponse(responseCode = "400", description = "Perfil inválido")
     @ApiResponse(responseCode = "401", description = "Não autenticado")
-    @ApiResponse(responseCode = "403", description = "Sem permissão (exige ADMINISTRADOR) ou tentativa de alterar o próprio perfil")
+    @ApiResponse(responseCode = "403", description = "Sem permissão (exige ADMINISTRADOR), tentativa de alterar o próprio perfil ou de conceder ADMINISTRADOR")
     @ApiResponse(responseCode = "404", description = "Usuário não encontrado")
     @PatchMapping("/usuarios/{id}/perfil")
     public ResponseEntity<UsuarioResponse> alterarPerfil(
