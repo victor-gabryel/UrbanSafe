@@ -108,19 +108,43 @@ No navegador **do celular**, abra `http://SEU_IP:8080/swagger-ui.html`. Se a pá
 
 ---
 
-## Funcionalidades do app e endpoints usados
-| Tela / ação | Endpoint real do backend | Acesso |
+## Layout do protótipo (Figma Make) no app
+
+O visual do protótipo web (`App.tsx`, `data.ts`, `index.css`) foi convertido para componentes React Native, sem HTML, DOM, `localStorage` nem WebView. O mapa é o `react-native-maps` (funciona no Expo Go). **Todos os dados vêm da API**; o `data.ts` do protótipo só serviu de referência de formato.
+
+**Tema:** cores, raios e sombras em `src/theme/index.ts` (mesmos tokens do `index.css`); fonte DM Sans carregada por `@expo-google-fonts/dm-sans` e aplicada pelo componente `src/components/Texto.tsx` (todo `Text` do app passa por ele). Componentes base novos em `src/components/ui.tsx`: `Badge`, `SeveridadeBadge`, `BarraRelevancia`, `Avatar`, `CabecalhoPagina`, `ModalLoginObrigatorio` e `RequerLogin`.
+
+**Navegação (Usuário/Visitante):** abas **Início · Mapa · Denunciar (+) · Rotas · Relatos**. Visitante vê **Perfil** no lugar de Relatos; o Perfil de quem está logado abre pelo avatar do painel. Telas fora das abas: `/ocorrencias` (lista), `/ocorrencia/[id]` (detalhe), `/calor` (mapa de calor) e `/notificacoes`.
+
+| Tela do protótipo | Tela no app | Endpoint real do backend | Acesso |
+|---|---|---|---|
+| Painel inicial (Dashboard) | Início (`PainelInicial`) | `GET /api/mapa/calor` (totais), `GET /api/mapa/ocorrencias`, `GET /api/notificacoes/nao-lidas/contagem` | público (sino exige login) |
+| Mapa | Mapa | `GET /api/mapa/ocorrencias`, `GET /api/tipos-ocorrencia` | público |
+| Lista de ocorrências | `/ocorrencias` | `GET /api/mapa/ocorrencias` | público |
+| Detalhe | `/ocorrencia/[id]` | `GET /api/ocorrencias/{id}`, `/midias`, `/historico` | público / JWT |
+| Registrar ocorrência | Denunciar | `POST /api/ocorrencias`, `POST /api/ocorrencias/{id}/midias` | JWT |
+| Mapa de calor | `/calor` | `GET /api/mapa/calor` | público |
+| Rotas (comparar) | Rotas | `POST /api/rotas/calcular` (a pé e bicicleta), `GET`/`DELETE /api/rotas` (histórico) | público / JWT |
+| Relatos (minhas denúncias) | Relatos | `GET /api/ocorrencias?minhas=true`, `/renovacoes`, `DELETE /api/ocorrencias/{id}` | JWT |
+| Notificações | `/notificacoes` | `GET /api/notificacoes`, `PATCH /{id}/lida`, `POST /lidas` | JWT |
+| Perfil / Perfil de visitante | Perfil | `GET /api/auth/me`, `PATCH /api/usuarios/me` | JWT / público |
+| Login, cadastro, verificação, recuperação | Telas de autenticação | `POST /api/auth/*` | público |
+
+**Diferenças em relação ao protótipo (o backend não tem o dado):**
+- O painel mostra *Total, Últimas 24 h, 7 dias e 30 dias* (publicadas na região). Os cards "graves" e "resolvidos" não existem no backend.
+- Gravidade (grave/moderado/leve) e barra de relevância são derivadas da relevância real `ALTA/MEDIA/BAIXA`. Não há status "em investigação" ou "resolvido".
+- "Regiões com mais relatos" usa as células mais densas do mapa de calor, nomeadas por geocodificação reversa do celular.
+- No registro, grupo/subtipo, contexto e origem do relato não existem no backend e não foram criados. O horário do fato usa opções rápidas ou data digitada.
+- "Comparar rotas" compara **a pé x bicicleta** (duas chamadas ao backend, que devolve uma rota por modo).
+- Os dados de localização usam o GPS só se a permissão já foi concedida; senão, a região padrão (Recife).
+
+### Demais endpoints usados
+| Ação | Endpoint real do backend | Acesso |
 |---|---|---|
-| Mapa, lista, filtros, busca por tipo | `GET /api/mapa/ocorrencias`, `GET /api/tipos-ocorrencia` | **público** (visitante) |
-| Mapa de calor | `GET /api/mapa/calor` | **público** |
 | Cadastro | `POST /api/auth/cadastro` | público |
 | Verificar e-mail / reenviar | `POST /api/auth/verificar-email`, `/reenviar-verificacao` | público |
 | Login / refresh / logout | `POST /api/auth/login`, `/refresh`, `/logout` | público |
 | Esqueci minha senha | `POST /api/auth/recuperar-senha`, `/redefinir-senha` | público |
-| Perfil / editar nome | `GET /api/auth/me`, `PATCH /api/usuarios/me` | JWT |
-| Denunciar | `POST /api/ocorrencias` | JWT |
-| Anexar foto | `POST /api/ocorrencias/{id}/midias` (multipart) | JWT |
-| Minhas ocorrências | `GET /api/ocorrencias?minhas=true` | JWT |
 
 Tokens ficam no `expo-secure-store`; o Axios renova o access token automaticamente via refresh (uma renovação para várias requisições simultâneas) e encerra a sessão se o refresh falhar.
 
@@ -142,11 +166,13 @@ Visitante e Usuário continuam exatamente como antes; Gestor/Admin que abrirem `
 | Painel | Contadores por situação (pendente/publicada/oculta/rejeitada) e atalhos | `GET /api/admin/ocorrencias?status=…&limit=1` |
 | Fila | Ocorrências pendentes, filtro por tipo, paginação | `GET /api/admin/ocorrencias/pendentes` |
 | Ocorrências | Todas, filtros de status e tipo | `GET /api/admin/ocorrencias` |
-| Detalhe (`/moderar/[id]`) | Descrição, autor (id), fotos, relevância, aprovar / rejeitar / solicitar correção / ocultar, decisões e histórico | `GET /api/ocorrencias/{id}`, `/midias`, `/historico`, `GET`/`POST /api/ocorrencias/{id}/moderacao`, `PATCH /api/ocorrencias/{id}` (relevância) |
+| Detalhe (`/moderar/[id]`) | Descrição, autor (id), fotos, relevância, aprovar / rejeitar / solicitar correção / ocultar, **reclassificar o tipo**, **marcar como duplicada**, decisões e histórico | `GET /api/ocorrencias/{id}`, `/midias`, `/historico`, `GET`/`POST /api/ocorrencias/{id}/moderacao`, `PATCH /api/ocorrencias/{id}` (tipo e relevância) |
 | Mapa | Mesmo mapa/mapa de calor do Usuário | `GET /api/mapa/*` |
 | Perfil | Mesmo perfil do Usuário (nome, sair) | `GET /api/auth/me`, `PATCH /api/usuarios/me` |
 
 As ações exibidas seguem as transições do backend (`AcaoModeracao`); justificativa obrigatória, exceto ao aprovar. O backend impede moderar a própria ocorrência.
+
+**Duplicidade e arquivamento:** o backend não tem ação própria de duplicidade nem status "arquivada". "Marcar como duplicada" registra uma **rejeição** com a justificativa padronizada `Duplicidade da ocorrência #N`. Para tirar uma ocorrência do mapa sem rejeitar, use "Ocultar temporariamente".
 
 ### Administrador (`/admin`) — tudo do Gestor (exceto a aba Fila, coberta por Ocorrências ▸ Pendentes) mais:
 | Tela | Função | Endpoint |
@@ -154,9 +180,10 @@ As ações exibidas seguem as transições do backend (`AcaoModeracao`); justifi
 | Usuários | Listar, bloquear/reativar, alterar perfil (com confirmação) | `GET /api/admin/usuarios`, `PATCH /api/admin/usuarios/{id}/status`, `/perfil` |
 | Tipos | Criar, editar, desativar/reativar tipos | `POST`/`PATCH`/`DELETE /api/tipos-ocorrencia` |
 | Auditoria (pelo painel) | Registros administrativos, mais recentes primeiro | `GET /api/admin/auditoria` |
+| Configurações (pelo painel) | Parâmetros operacionais do servidor, **somente leitura** (limites de mídia, mapa, rotas, emergência, sessão) | `GET /api/admin/configuracoes` (**novo**) |
 
 ### Dependem do backend / não implementadas (nada foi simulado)
-- Não existem no backend: `/api/admin/dashboard`, estatísticas, configurações e denúncias de conteúdo (previstos no escopo). O painel usa só os totais das listagens existentes.
+- Não existem no backend: `/api/admin/dashboard`, estatísticas e denúncias de conteúdo (previstos no escopo). O painel usa só os totais das listagens existentes. As configurações são **somente leitura**: valores vêm de variáveis de ambiente e não há endpoint para alterá-los (a duração dos marcadores é editada por tipo, na aba Tipos).
 - `GET /api/tipos-ocorrencia` lista **apenas tipos ativos**; não há como listar os inativos. O app só oferece "Reativar" para tipos desativados na sessão atual.
 - Não há busca/filtro de usuários nem de auditoria no backend (somente paginação).
 - O backend não devolve nome do autor nem do moderador, apenas o id.
@@ -164,16 +191,23 @@ As ações exibidas seguem as transições do backend (`AcaoModeracao`); justifi
 - Gestor/Admin não usam as abas "Denunciar" e "Rotas" do Usuário.
 
 ## Limitações conhecidas (sem dados fictícios)
-- **Rotas:** o backend não tem módulo de rotas. A aba "Rotas"/"Calcular rota" apenas abre o trajeto no app de mapas do celular (geocodificação do sistema); não calcula rotas "seguras".
+- **Rotas:** o backend calcula a rota (OSRM) e devolve um **indicador informativo de exposição** a ocorrências publicadas; ele não é garantia de segurança nem probabilidade de crime. A busca de endereço usa a geocodificação do sistema do celular, que pode falhar em alguns aparelhos Android; nesse caso abra a rota pelo detalhe de uma ocorrência ou use a localização atual.
 - **Login por "usuário":** o backend autentica somente por **e-mail**. Não existem as "contas de demonstração" (admin/gestor) do protótipo do Figma.
 - **Verificação de e-mail:** a conta só entra após verificar o e-mail. O backend envia um link `FRONTEND_URL/verificar-email?token=…`; no app, cole só o código (após `token=`) na tela "Verificar e-mail". Sem SMTP real configurado o e-mail não chega. **Apenas para desenvolvimento**, você pode liberar a conta pelo banco:
   ```powershell
   docker exec -it backend-db psql -U urbansafe -d urbansafe -c "UPDATE usuarios SET email_verificado = true WHERE email = 'seu@email.com';"
   ```
 - **Promover perfis:** pela aba Usuários da área do Administrador (`PATCH /api/admin/usuarios/{id}/perfil`).
-- **Mapa de calor:** desenhado com círculos sobre o mapa (funciona igual em Android e iOS; o componente `Heatmap` nativo só existe no Google Maps).
+- **Mapa de calor:** agora em tela própria (`/calor`), desenhado com círculos sobre o mapa (funciona igual em Android e iOS; o componente `Heatmap` nativo só existe no Google Maps).
 - **Fotos:** o backend só aceita mídia enquanto a ocorrência está `PENDENTE`. Tipos que não exigem revisão nascem `PUBLICADA` e a foto é recusada (o app avisa).
 - Pastas `android/` e `ios/` foram mantidas, mas foram geradas para o SDK 57 e **não são usadas pelo Expo Go**. Se for fazer um Development Build, rode antes `npx expo prebuild --clean`.
+
+## Como testar o novo layout no celular
+1. Suba o backend e o Expo como descrito acima (`npx expo start --clear`) e abra no Expo Go.
+2. **Visitante:** na tela de login, "Continuar como visitante". Confira Início (cards, mini mapa, regiões), Mapa, Lista, Mapa de calor e Rotas. Toque em "Registrar ocorrência" ou no sino: deve abrir o aviso de login.
+3. **Usuário:** entre com uma conta verificada. Registre uma ocorrência (Denunciar ▸ local no mapa), veja em **Relatos**, abra o detalhe e use "Traçar rota até aqui".
+4. **Gestor/Administrador:** aprove uma ocorrência pendente, reclassifique o tipo e teste "Marcar como duplicada". No administrador, abra Configurações pelo painel.
+5. Primeira execução após atualizar: rode `npm install` (nova dependência `@expo-google-fonts/dm-sans`).
 
 ## Testes do backend
 ```powershell
