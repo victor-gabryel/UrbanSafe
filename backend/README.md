@@ -431,3 +431,47 @@ depois de aplicadas, o Flyway valida o checksum de cada uma.
 - Migration nova: `V7__criar_rotas.sql` (Flyway aplica sozinho ao iniciar).
 - Retenção: rotina diária remove tokens vencidos há mais de 30 dias (`TOKENS_RETENCAO_DIAS`). Recuperação de senha expira em 30 min (padrão).
 - Variáveis novas (todas opcionais): `ROTAS_OSRM_URL_A_PE`, `ROTAS_OSRM_URL_BICICLETA`, `ROTAS_DISTANCIA_MAXIMA_KM`, `ROTAS_LIMITE_REQUISICOES`, `ROTAS_EXPOSICAO_*`.
+
+
+## Marcadores com validade, renovação por evidência, avisos e denúncia por voz (revisão de dez/2026)
+
+> **Estado de verificação:** este trecho foi escrito sem acesso a Maven/Spring no ambiente de revisão. O código passou por
+> verificação de sintaxe e as regras puras de prazo foram executadas isoladamente, mas **os testes JUnit, as migrations
+> V8/V9 em PostgreSQL e a inicialização do Spring ainda precisam ser executados na sua máquina** (`mvnw.cmd test`).
+
+### Regras
+- **Administrador não concede ADMINISTRADOR.** `PATCH /api/admin/usuarios/{id}/perfil` aceita só `USUARIO` e `GESTOR`;
+  `ADMINISTRADOR` retorna 403 mesmo por requisição direta. O primeiro administrador nasce na inicialização:
+  defina `ADMIN_BOOTSTRAP_EMAIL` com o e-mail de uma conta **já cadastrada e verificada**; só é aplicado se ainda não
+  existir nenhum administrador. Depois, deixe a variável vazia.
+- **Validade do marcador** (`ocorrencias.marcador_expira_em`): definida ao publicar (data do fato ou publicação + duração do tipo;
+  durações em `tipos_ocorrencia`). Marcador vencido sai do mapa e da listagem por padrão (a menos que o filtro de período
+  seja informado); o relato continua PUBLICADO. **Nunca há renovação automática.**
+- **Renovação com nova evidência:** `POST /api/ocorrencias/{id}/midias/evidencia` (multipart `arquivo`) e depois
+  `POST /api/ocorrencias/{id}/renovacoes` com `{"midiaIds":[...]}` e/ou `{"ocorrenciaEvidenciaId":N}` (nova ocorrência do mesmo
+  autor, até 200 m). Só dentro da janela (últimos 25% do ciclo), antes do vencimento e abaixo do limite do tipo.
+  O moderador decide em `POST /api/admin/ocorrencias/renovacoes/{id}/decisao`; fila em
+  `GET /api/admin/ocorrencias/renovacoes/pendentes`; reativação excepcional em `POST /api/admin/ocorrencias/{id}/reativar-marcador`.
+- **Avisos:** rotina a cada 15 min (`MARCADORES_ROTINA_CRON`) cria notificações (`GET /api/notificacoes`, `/nao-lidas/contagem`,
+  `PATCH /{id}/lida`, `POST /lidas`), uma por vencimento, só para o autor.
+- **Autor remove o marcador:** `DELETE /api/ocorrencias/{id}` em ocorrência PUBLICADA preenche `removido_em` (nada é apagado).
+- **Mídias de evidência** não são públicas (só autor e equipe as listam/baixam).
+- **Denúncia por voz:** `PUT/GET /api/emergencias/configuracao`, `POST /api/emergencias/voz`, `GET /api/emergencias/me`,
+  `PATCH /api/emergencias/{id}`, `POST /api/emergencias/{id}/cancelar|encerrar`. Marcador público de 24 h, anônimo, sem texto
+  livre, com posição generalizada (grade de 0,003°); posição exata só no chamado privado. Limites: 5 por hora (429) e
+  idempotência em 2 min.
+
+### Migrations novas
+`V8__marcadores_renovacao_notificacoes.sql` e `V9__emergencia_denuncia_por_voz.sql`. **Atenção:** a V8 calcula o prazo das
+ocorrências já publicadas pela regra do tipo; ocorrências de teste antigas (com mais de 30 dias) passam a constar como
+expiradas e só voltam ao mapa por reativação de um moderador ou por novo registro.
+
+### Variáveis opcionais
+`ADMIN_BOOTSTRAP_EMAIL`, `MARCADORES_ROTINA_CRON`, `MARCADORES_RAIO_EVIDENCIA_METROS`, `EMERGENCIA_DURACAO_MARCADOR_HORAS`,
+`EMERGENCIA_GRADE_GRAUS`, `EMERGENCIA_MAX_POR_HORA`, `EMERGENCIA_JANELA_DUPLICIDADE_SEGUNDOS`.
+
+### App mobile
+Logo (`assets/images`, componente `Logo`) no login e nos cabeçalhos de Gestor/Administrador; Perfil com **Avisos**, **Minhas ocorrências**
+(validade, mídias, renovar com nova mídia, remover marcador); aba/atalho **Renovações** para Gestor/Administrador; tela **Denúncia por voz**
+(`/voz`). O reconhecimento de fala exige um *development build* com `npx expo install expo-speech-recognition`; no Expo Go a tela usa o
+modo de teste (fala digitada). Após mudar `app.json` (ícone/splash) é preciso reconstruir o app nativo.

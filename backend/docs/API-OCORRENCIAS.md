@@ -57,3 +57,6 @@ Ações: `CRIACAO`, `ATUALIZACAO`, `MUDANCA_STATUS` (reservada), `MODERACAO`, `E
 
 ## Administração (ADMINISTRADOR)
 `PATCH /api/admin/usuarios/{id}/perfil` `{ "perfil": "GESTOR" }` · `GET /api/admin/auditoria?page=1&limit=20`
+
+### Configurações do sistema (somente leitura)
+`GET /api/admin/configuracoes` — perfil `ADMINISTRADOR` (403 para os demais). Retorna os parâmetros operacionais vigentes (limites de mídia, mapa, rotas, duração do marcador de emergência e validade dos tokens). Os valores vêm da configuração do servidor; nenhum segredo é exposto e não há operação de escrita.
