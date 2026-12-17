@@ -1,9 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../components/Texto';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MarcaUrbanSafe } from '../components/Logo';
 import { Banner, Button, Field } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { mensagemDeErro } from '../services/http';
@@ -39,16 +40,7 @@ export default function Login() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
           <SafeAreaView edges={['top']} style={{ backgroundColor: colors.primary, alignItems: 'center', paddingBottom: 36, paddingTop: 28 }}>
-            <View
-              style={{
-                width: 72, height: 72, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)',
-                alignItems: 'center', justifyContent: 'center',
-              }}
-            >
-              <Ionicons name="shield-half" size={38} color="#fff" />
-            </View>
-            <Text style={{ color: '#fff', fontSize: 30, fontWeight: '800', marginTop: 12 }}>UrbanSafe</Text>
-            <Text style={{ color: '#D7E5FB', marginTop: 4 }}>Segurança urbana inteligente</Text>
+            <MarcaUrbanSafe size={96} legenda="Segurança urbana inteligente" />
           </SafeAreaView>
 
           <View style={{ padding: 20, backgroundColor: colors.bg, flex: 1 }}>

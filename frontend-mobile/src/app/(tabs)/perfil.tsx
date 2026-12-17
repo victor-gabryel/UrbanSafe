@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../../components/Texto';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import PerfilConta from '../../components/PerfilConta';
@@ -16,10 +17,10 @@ export default function Perfil() {
 
 function PerfilVisitante() {
   const itens: { label: string; ir: () => void }[] = [
-    { label: 'Mapa de ocorrências', ir: () => router.navigate('/(tabs)') },
-    { label: 'Mapa de calor', ir: () => router.navigate('/(tabs)/mapa') },
+    { label: 'Mapa de ocorrências', ir: () => router.navigate('/(tabs)/mapa') },
+    { label: 'Mapa de calor', ir: () => router.push('/calor') },
     { label: 'Calcular rota', ir: () => router.navigate('/(tabs)/rotas') },
-    { label: 'Ocorrências publicadas', ir: () => router.navigate({ pathname: '/(tabs)', params: { lista: '1' } }) },
+    { label: 'Ocorrências publicadas', ir: () => router.push('/ocorrencias') },
   ];
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

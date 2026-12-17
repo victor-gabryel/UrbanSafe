@@ -16,7 +16,9 @@ export default function AdminLayout() {
         <Tabs.Screen name="perfil" options={{ title: 'Perfil', tabBarIcon: icone('person', 'person-outline') }} />
         {/* Telas acessadas pelo painel (sem aba própria) */}
         <Tabs.Screen name="auditoria" options={{ href: null }} />
+        <Tabs.Screen name="renovacoes" options={{ href: null }} />
         <Tabs.Screen name="mapa" options={{ href: null }} />
+        <Tabs.Screen name="configuracoes" options={{ href: null }} />
       </Tabs>
     </RequerPerfil>
   );

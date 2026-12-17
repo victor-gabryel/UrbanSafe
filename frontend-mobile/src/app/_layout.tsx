@@ -1,3 +1,4 @@
+import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold, useFonts } from '@expo-google-fonts/dm-sans';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
@@ -9,7 +10,8 @@ import { colors } from '../theme';
 
 function Raiz() {
   const { carregando } = useAuth();
-  if (carregando) {
+  const [fontesOk] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_700Bold });
+  if (carregando || !fontesOk) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary }}>
         <ActivityIndicator color="#fff" size="large" />
@@ -26,6 +28,11 @@ function Raiz() {
       <Stack.Screen name="gestor" />
       <Stack.Screen name="admin" />
       <Stack.Screen name="moderar/[id]" />
+      <Stack.Screen name="voz" />
+      <Stack.Screen name="ocorrencias" />
+      <Stack.Screen name="ocorrencia/[id]" />
+      <Stack.Screen name="notificacoes" />
+      <Stack.Screen name="calor" />
     </Stack>
   );
 }
