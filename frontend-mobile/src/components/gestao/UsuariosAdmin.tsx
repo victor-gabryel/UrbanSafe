@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { Text } from '../Texto';
 
 import { Banner, Button, Cabecalho, Chip, Vazio } from '../ui';
 import { useAuth } from '../../context/AuthContext';
@@ -11,7 +12,9 @@ import { colors, radius } from '../../theme';
 import { dataCurta } from '../../utils/formatar';
 import { ROTULO_PERFIL } from '../../utils/perfil';
 
-const PERFIS: Perfil[] = ['USUARIO', 'GESTOR', 'ADMINISTRADOR'];
+// Administrador só promove a GESTOR; o perfil ADMINISTRADOR não é concedido pelo app nem pela API.
+type PerfilConcedivel = 'USUARIO' | 'GESTOR';
+const PERFIS_CONCEDIVEIS: PerfilConcedivel[] = ['USUARIO', 'GESTOR'];
 const LIMITE = 20;
 const perfilDe = (p: string): Perfil => (p === 'USUARIO_COMUM' ? 'USUARIO' : (p as Perfil));
 
@@ -96,7 +99,7 @@ export default function UsuariosAdmin() {
     );
   }
 
-  function alterarPerfil(u: UsuarioAdmin, novo: Perfil) {
+  function alterarPerfil(u: UsuarioAdmin, novo: PerfilConcedivel) {
     if (perfilDe(u.perfil) === novo) return;
     confirmar('Alterar perfil', `Definir ${u.nome} como ${ROTULO_PERFIL[novo]}? A ação fica registrada na auditoria.`, async () => {
       setOcupado(u.id);
@@ -160,11 +163,22 @@ export default function UsuariosAdmin() {
                     ) : (
                       <>
                         <Text style={{ fontSize: 11, fontWeight: '700', color: colors.muted, marginBottom: 8 }}>PERFIL</Text>
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                          {PERFIS.map((p) => (
-                            <Chip key={p} label={ROTULO_PERFIL[p]} ativo={perfilDe(u.perfil) === p} onPress={() => alterarPerfil(u, p)} />
-                          ))}
-                        </View>
+                        {perfilDe(u.perfil) === 'ADMINISTRADOR' ? (
+                          <Text style={{ color: colors.muted, fontSize: 12, marginBottom: 8 }}>
+                            Administrador. O perfil ADMINISTRADOR só é definido na implantação do sistema.
+                          </Text>
+                        ) : (
+                          <>
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                              {PERFIS_CONCEDIVEIS.map((p) => (
+                                <Chip key={p} label={ROTULO_PERFIL[p]} ativo={perfilDe(u.perfil) === p} onPress={() => alterarPerfil(u, p)} />
+                              ))}
+                            </View>
+                            <Text style={{ color: colors.muted, fontSize: 11, marginTop: 6 }}>
+                              Administradores só podem promover usuários a Gestor.
+                            </Text>
+                          </>
+                        )}
                         <Button
                           title={u.ativo ? 'Bloquear conta' : 'Reativar conta'}
                           variant={u.ativo ? 'danger' : 'primary'}

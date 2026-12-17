@@ -2,54 +2,24 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import MapView, { Circle, Marker, Region } from 'react-native-maps';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from './Texto';
+import MapView, { Marker, Region } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { REGIAO_PADRAO } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import { mensagemDeErro } from '../services/http';
 import { ocorrenciasApi } from '../services/ocorrencias';
-import type { Bbox, MapaCalor, MarcadorMapa, OcorrenciaDetalhe, TipoOcorrencia } from '../services/types';
+import type { MarcadorMapa, TipoOcorrencia } from '../services/types';
 import { colors, corDoTipo, radius, shadow } from '../theme';
+import { rotuloAlerta } from '../utils/voz';
 import { dataCurta } from '../utils/formatar';
+import { MAX_LADO_BBOX, PERIODOS, bboxDe } from '../utils/mapa';
 import { ehEquipe } from '../utils/perfil';
 
-const MAX_LADO_BBOX = 4.5; // o backend aceita até 5 graus
-
-function bboxDe(r: Region): Bbox {
-  return {
-    minLon: r.longitude - r.longitudeDelta / 2,
-    minLat: r.latitude - r.latitudeDelta / 2,
-    maxLon: r.longitude + r.longitudeDelta / 2,
-    maxLat: r.latitude + r.latitudeDelta / 2,
-  };
-}
-
-function corCalor(i: number): string {
-  // amarelo -> laranja -> vermelho
-  const g = Math.round(210 - 170 * i);
-  return `rgb(230, ${g}, 40)`;
-}
-
-const PERIODOS: { label: string; dias: number | null }[] = [
-  { label: 'Todo o período', dias: null },
-  { label: '7 dias', dias: 7 },
-  { label: '30 dias', dias: 30 },
-  { label: '90 dias', dias: 90 },
-];
-
-export default function MapaScreen({ calorInicial = false, listaInicial = false }: { calorInicial?: boolean; listaInicial?: boolean }) {
+/** Mapa de ocorrências (protótipo: MapScreen). Lista, detalhe e mapa de calor têm telas próprias. */
+export default function MapaScreen() {
   const { logado, usuario } = useAuth();
   const equipe = ehEquipe(usuario); // Gestor/Admin usam o mapa para consulta; denunciar fica na área do Usuário
   const mapRef = useRef<MapView | null>(null);
@@ -58,13 +28,10 @@ export default function MapaScreen({ calorInicial = false, listaInicial = false 
   const reqId = useRef(0);
 
   const [marcadores, setMarcadores] = useState<MarcadorMapa[]>([]);
-  const [calor, setCalor] = useState<MapaCalor | null>(null);
   const [tipos, setTipos] = useState<TipoOcorrencia[]>([]);
   const [busca, setBusca] = useState('');
   const [tipoId, setTipoId] = useState<number | undefined>();
   const [dias, setDias] = useState<number | null>(null);
-  const [mostrarLista, setMostrarLista] = useState(listaInicial);
-  const [mostrarCalor, setMostrarCalor] = useState(calorInicial);
   const [legenda, setLegenda] = useState(false);
   const [filtroAberto, setFiltroAberto] = useState(false);
   const [carregando, setCarregando] = useState(false);
@@ -72,9 +39,6 @@ export default function MapaScreen({ calorInicial = false, listaInicial = false 
   const [aviso, setAviso] = useState('');
   const [permLocal, setPermLocal] = useState(false);
   const [rastrear, setRastrear] = useState(true);
-  const [detalhe, setDetalhe] = useState<OcorrenciaDetalhe | null>(null);
-  const [detalheCarregando, setDetalheCarregando] = useState(false);
-  const [detalheAberto, setDetalheAberto] = useState(false);
 
   const filtros = useMemo(
     () => ({
@@ -90,22 +54,15 @@ export default function MapaScreen({ calorInicial = false, listaInicial = false 
       if (r.latitudeDelta > MAX_LADO_BBOX || r.longitudeDelta > MAX_LADO_BBOX) {
         setAviso('Aproxime o mapa para carregar as ocorrências desta área.');
         setMarcadores([]);
-        setCalor(null);
         return;
       }
       setAviso('');
       setCarregando(true);
       setErro('');
       try {
-        const bbox = bboxDe(r);
-        const celula = Math.min(0.05, Math.max(0.0005, r.latitudeDelta / 25));
-        const [m, c] = await Promise.all([
-          ocorrenciasApi.mapa(bbox, filtros),
-          ocorrenciasApi.calor(bbox, filtros, Number(celula.toFixed(5))),
-        ]);
+        const m = await ocorrenciasApi.mapa(bboxDe(r), filtros);
         if (id !== reqId.current) return;
         setMarcadores(m.itens);
-        setCalor(c);
         setRastrear(true);
         setTimeout(() => setRastrear(false), 800);
       } catch (e) {
@@ -125,11 +82,6 @@ export default function MapaScreen({ calorInicial = false, listaInicial = false 
     },
     [carregar],
   );
-
-  // Permite que outras telas abram o mapa já na visão de lista.
-  useEffect(() => {
-    if (listaInicial) setMostrarLista(true);
-  }, [listaInicial]);
 
   // Recarrega quando os filtros mudam.
   useEffect(() => {
@@ -208,25 +160,8 @@ export default function MapaScreen({ calorInicial = false, listaInicial = false 
     }
   }
 
-  async function abrirDetalhe(id: number) {
-    setDetalhe(null);
-    setDetalheAberto(true);
-    setDetalheCarregando(true);
-    try {
-      setDetalhe(await ocorrenciasApi.detalhe(id));
-    } catch (e) {
-      setDetalheAberto(false);
-      setErro(mensagemDeErro(e));
-    } finally {
-      setDetalheCarregando(false);
-    }
-  }
-
-  function focar(m: MarcadorMapa) {
-    mapRef.current?.animateToRegion(
-      { latitude: m.latitude, longitude: m.longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 },
-      500,
-    );
+  function abrirDetalhe(id: number) {
+    router.push(`/ocorrencia/${id}`);
   }
 
   const filtrosAtivos = (tipoId ? 1 : 0) + (dias ? 1 : 0);
@@ -241,9 +176,9 @@ export default function MapaScreen({ calorInicial = false, listaInicial = false 
       <SafeAreaView edges={['top']} style={{ backgroundColor: '#fff' }}>
         <View style={s.header}>
           <Text style={s.titulo}>Mapa de{'\n'}ocorrências</Text>
-          <HeaderBtn icon="list" label="Lista" ativo={mostrarLista} onPress={() => setMostrarLista((v) => !v)} />
+          <HeaderBtn icon="list" label="Lista" ativo={false} onPress={() => router.push('/ocorrencias')} />
           <HeaderBtn icon="filter" label={filtrosAtivos ? `Filtrar (${filtrosAtivos})` : 'Filtrar'} ativo={filtrosAtivos > 0} onPress={() => setFiltroAberto(true)} />
-          <HeaderBtn icon="flame" label={'Mapa de\nCalor'} ativo={mostrarCalor} onPress={() => setMostrarCalor((v) => !v)} />
+          <HeaderBtn icon="flame" label={'Mapa de\nCalor'} ativo={false} onPress={() => router.push('/calor')} />
         </View>
 
         <View style={s.buscaLinha}>
@@ -293,22 +228,16 @@ export default function MapaScreen({ calorInicial = false, listaInicial = false 
           showsMyLocationButton={false}
           onRegionChangeComplete={agendar}
         >
-          {mostrarCalor &&
-            calor?.pontos.map((p, i) => (
-              <Circle
-                key={`c${i}`}
-                center={{ latitude: p.latitude, longitude: p.longitude }}
-                radius={(calor.celulaGraus * 111320) / 1.4}
-                strokeWidth={0}
-                fillColor={corCalor(p.intensidade).replace('rgb', 'rgba').replace(')', `, ${0.25 + 0.4 * p.intensidade})`)}
-              />
-            ))}
           {itens.map((m) => (
             <Marker
               key={m.id}
               coordinate={{ latitude: m.latitude, longitude: m.longitude }}
               title={m.titulo}
-              description={`${m.tipoNome} · ${dataCurta(m.dataOcorrencia)}`}
+              description={
+                m.modalidade === 'RAPIDA_VOZ' && m.marcadorExpiraEm
+                  ? `Alerta de emergência · ${rotuloAlerta(m.marcadorExpiraEm)} · localização aproximada`
+                  : `${m.tipoNome} · ${dataCurta(m.dataOcorrencia)}${m.marcadorExpiraEm ? ` · válido até ${dataCurta(m.marcadorExpiraEm)}` : ''}`
+              }
               tracksViewChanges={rastrear}
               onCalloutPress={() => abrirDetalhe(m.id)}
             >
@@ -346,14 +275,6 @@ export default function MapaScreen({ calorInicial = false, listaInicial = false 
                   </View>
                 ))}
               </ScrollView>
-              <View style={{ marginTop: 8 }}>
-                <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden' }}>
-                  {[0, 0.25, 0.5, 0.75, 1].map((i) => (
-                    <View key={i} style={{ flex: 1, backgroundColor: corCalor(i) }} />
-                  ))}
-                </View>
-                <Text style={{ fontSize: 10, color: colors.muted, marginTop: 3 }}>Menos relatos → mais relatos (mapa de calor)</Text>
-              </View>
             </View>
           )}
           <Pressable style={s.legendaBtn} onPress={() => setLegenda((v) => !v)}>
@@ -362,53 +283,6 @@ export default function MapaScreen({ calorInicial = false, listaInicial = false 
           </Pressable>
         </View>
       </View>
-
-      {mostrarLista && (
-        <View style={s.lista}>
-          <Text style={{ fontWeight: '700', color: colors.text, marginBottom: 6 }}>Ocorrências publicadas na área ({itens.length})</Text>
-          <FlatList
-            data={itens}
-            keyExtractor={(m) => String(m.id)}
-            ListEmptyComponent={<Text style={{ color: colors.muted, paddingVertical: 12 }}>Nenhuma ocorrência encontrada nesta área e filtros.</Text>}
-            renderItem={({ item }) => (
-              <Pressable style={s.itemLista} onPress={() => { focar(item); abrirDetalhe(item.id); }}>
-                <View style={[s.pinoMini, { backgroundColor: corDoTipo(item.tipoId, item.tipoNome), width: 26, height: 26, borderRadius: 13 }]}>
-                  <Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{item.tipoNome.charAt(0).toUpperCase()}</Text>
-                </View>
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={{ color: colors.text, fontWeight: '600' }} numberOfLines={1}>{item.titulo}</Text>
-                  <Text style={{ color: colors.muted, fontSize: 12 }}>{item.tipoNome} · {dataCurta(item.dataOcorrencia)}</Text>
-                </View>
-                <Ionicons name="locate" size={18} color={colors.primary} />
-              </Pressable>
-            )}
-          />
-        </View>
-      )}
-
-      {/* Detalhes da ocorrência (consulta pública: somente PUBLICADAS) */}
-      <Modal visible={detalheAberto} transparent animationType="slide" onRequestClose={() => setDetalheAberto(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setDetalheAberto(false)} />
-        <View style={s.modal}>
-          {detalheCarregando && <ActivityIndicator color={colors.primary} />}
-          {detalhe && (
-            <ScrollView style={{ maxHeight: 380 }}>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{detalhe.titulo}</Text>
-              <Text style={{ color: colors.muted, marginTop: 4, fontSize: 12 }}>
-                {detalhe.tipo.nome} · {dataCurta(detalhe.dataOcorrencia ?? detalhe.dataCadastro)}
-              </Text>
-              <Text style={{ color: colors.text, marginTop: 12, lineHeight: 20 }}>{detalhe.descricao}</Text>
-              {!!detalhe.endereco && <Text style={{ color: colors.muted, marginTop: 10, fontSize: 12 }}>Local: {detalhe.endereco}</Text>}
-              <Text style={{ color: colors.muted, marginTop: 10, fontSize: 11 }}>
-                Relato registrado por usuário; a publicação não equivale a confirmação oficial do fato.
-              </Text>
-            </ScrollView>
-          )}
-          <Pressable style={[s.modalBtn, { backgroundColor: colors.primary, marginTop: 16 }]} onPress={() => setDetalheAberto(false)}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>Fechar</Text>
-          </Pressable>
-        </View>
-      </Modal>
 
       {/* Modal de filtros */}
       <Modal visible={filtroAberto} transparent animationType="slide" onRequestClose={() => setFiltroAberto(false)}>
@@ -498,8 +372,6 @@ const s = StyleSheet.create({
   legendaWrap: { position: 'absolute', left: 10, bottom: 14 },
   legendaCard: { backgroundColor: '#fff', borderRadius: radius.md, padding: 12, width: 220, marginBottom: 8, ...shadow },
   legendaBtn: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8, ...shadow },
-  lista: { maxHeight: '40%', backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border },
-  itemLista: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
   modal: { backgroundColor: '#fff', padding: 20, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
   secao: { fontSize: 11, fontWeight: '700', color: colors.muted, marginBottom: 8, letterSpacing: 0.5 },
   modalBtn: { flex: 1, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },

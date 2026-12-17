@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Switch, View } from 'react-native';
+import { Text } from '../Texto';
 
 import { Banner, Button, Cabecalho, Card, Field, Titulo, Vazio } from '../ui';
 import { adminApi } from '../../services/admin';

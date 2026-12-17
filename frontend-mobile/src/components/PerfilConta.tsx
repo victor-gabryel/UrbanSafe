@@ -1,17 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { Text } from './Texto';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { API_URL } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import { authApi } from '../services/auth';
 import { mensagemDeErro } from '../services/http';
-import { ocorrenciasApi } from '../services/ocorrencias';
-import type { Ocorrencia } from '../services/types';
 import { colors, radius } from '../theme';
-import { dataCurta } from '../utils/formatar';
+import AvisosUsuario from './AvisosUsuario';
+import MinhasOcorrencias from './MinhasOcorrencias';
 import { Banner, Button, Field } from './ui';
 
 /** Conta do usuário logado (nome, minhas ocorrências, sair). Usado pelos perfis Usuário, Gestor e Administrador. */
@@ -21,19 +21,6 @@ export default function PerfilConta() {
   const [editando, setEditando] = useState(false);
   const [msg, setMsg] = useState<{ tipo: 'erro' | 'ok'; texto: string } | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const [minhas, setMinhas] = useState<Ocorrencia[] | null>(null);
-
-  const carregarMinhas = useCallback(async () => {
-    try {
-      setMinhas((await ocorrenciasApi.minhas()).itens);
-    } catch (e) {
-      setMsg({ tipo: 'erro', texto: mensagemDeErro(e) });
-    }
-  }, []);
-
-  useEffect(() => {
-    carregarMinhas();
-  }, [carregarMinhas]);
 
   async function salvar() {
     setMsg(null);
@@ -86,19 +73,16 @@ export default function PerfilConta() {
           )}
         </View>
 
-        <Text style={{ fontWeight: '800', color: colors.text, fontSize: 16, marginBottom: 8 }}>Minhas ocorrências</Text>
-        <View style={{ backgroundColor: '#fff', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, marginBottom: 14 }}>
-          {minhas === null && <Text style={{ padding: 16, color: colors.muted }}>Carregando…</Text>}
-          {minhas?.length === 0 && <Text style={{ padding: 16, color: colors.muted }}>Você ainda não registrou ocorrências.</Text>}
-          {minhas?.map((o, i) => (
-            <View key={o.id} style={{ padding: 14, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}>
-              <Text style={{ fontWeight: '700', color: colors.text }}>{o.titulo}</Text>
-              <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
-                {o.tipo.nome} · {dataCurta(o.dataOcorrencia ?? o.dataCadastro)} · {o.status}
-              </Text>
-            </View>
-          ))}
+        <Button title="Ver todas as notificações" variant="outline" onPress={() => router.push('/notificacoes')} style={{ marginBottom: 14 }} />
+        <AvisosUsuario />
+
+        <Text style={{ fontWeight: '800', color: colors.text, fontSize: 16, marginBottom: 8 }}>Denúncia por voz</Text>
+        <View style={{ marginBottom: 14 }}>
+          <Button title="Configurar e usar denúncia por voz" variant="outline" onPress={() => router.push('/voz')} />
         </View>
+
+        <Text style={{ fontWeight: '800', color: colors.text, fontSize: 16, marginBottom: 8 }}>Minhas ocorrências</Text>
+        <MinhasOcorrencias />
 
         <Button title="Sair da conta" variant="outline" onPress={sairAgora} />
         <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 16 }}>Servidor: {API_URL}</Text>

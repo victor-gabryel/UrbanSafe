@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { Text } from '../Texto';
 
 import { API_URL } from '../../config/api';
+import { adminApi } from '../../services/admin';
 import { gestaoApi } from '../../services/gestao';
 import { mensagemDeErro } from '../../services/http';
 import { tokenStorage } from '../../services/tokenStorage';
-import type { AcaoModeracao, EventoHistorico, Midia, Moderacao, OcorrenciaDetalhe, Relevancia } from '../../services/types';
+import type { AcaoModeracao, EventoHistorico, Midia, Moderacao, OcorrenciaDetalhe, Relevancia, TipoOcorrencia } from '../../services/types';
 import { colors, radius } from '../../theme';
 import { dataHora } from '../../utils/formatar';
 import {
@@ -18,7 +19,7 @@ import {
   ROTULO_RELEVANCIA,
   ROTULO_STATUS,
 } from '../../utils/status';
-import { BackLink, Banner, Button, Card, Chip, Field, StatusBadge, Titulo } from '../ui';
+import { Banner, Button, CabecalhoPagina, Card, Chip, Field, SeveridadeBadge, StatusBadge, Titulo } from '../ui';
 
 const RELEVANCIAS: Relevancia[] = ['BAIXA', 'MEDIA', 'ALTA'];
 
@@ -34,6 +35,10 @@ export default function DetalheModeracao({ id }: { id: number }) {
   const [justificativa, setJustificativa] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [salvandoRel, setSalvandoRel] = useState(false);
+  const [tipos, setTipos] = useState<TipoOcorrencia[]>([]);
+  const [salvandoTipo, setSalvandoTipo] = useState(false);
+  const [duplicidade, setDuplicidade] = useState(false);
+  const [originalId, setOriginalId] = useState('');
 
   const carregar = useCallback(async () => {
     try {
@@ -54,18 +59,31 @@ export default function DetalheModeracao({ id }: { id: number }) {
     carregar();
   }, [carregar]);
 
+  useEffect(() => {
+    adminApi.tiposAtivos().then(setTipos).catch(() => undefined);
+  }, []);
+
   async function confirmar() {
     if (!acao) return;
     setErro('');
     setOk('');
-    if (ACAO_EXIGE_JUSTIFICATIVA[acao] && !justificativa.trim()) {
+    let texto = justificativa;
+    if (duplicidade) {
+      const n = Number(originalId);
+      if (!Number.isInteger(n) || n <= 0) return setErro('Informe o número (id) da ocorrência original.');
+      if (n === id) return setErro('A ocorrência original deve ser outra.');
+      // O backend não tem uma ação própria de duplicidade: registra-se a rejeição com a justificativa padronizada.
+      texto = `Duplicidade da ocorrência #${n}.${justificativa.trim() ? ` ${justificativa.trim()}` : ''}`;
+    } else if (ACAO_EXIGE_JUSTIFICATIVA[acao] && !justificativa.trim()) {
       return setErro('Informe a justificativa para esta ação.');
     }
     setEnviando(true);
     try {
-      await gestaoApi.moderar(id, acao, justificativa);
+      await gestaoApi.moderar(id, acao, texto);
       setOk('Decisão registrada.');
       setAcao(null);
+      setDuplicidade(false);
+      setOriginalId('');
       setJustificativa('');
       await carregar();
     } catch (e) {
@@ -90,15 +108,30 @@ export default function DetalheModeracao({ id }: { id: number }) {
     }
   }
 
+  async function reclassificar(t: TipoOcorrencia) {
+    if (!o || o.tipo.id === t.id) return;
+    setSalvandoTipo(true);
+    setErro('');
+    try {
+      await gestaoApi.atualizar(id, { tipoOcorrenciaId: t.id });
+      setOk(`Ocorrência reclassificada como "${t.nome}".`);
+      await carregar();
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setSalvandoTipo(false);
+    }
+  }
+
   const acoes = o ? ACOES_POR_STATUS[o.status] : [];
   // A rota de arquivo exige JWT; o <Image> envia o cabeçalho Authorization.
   const headersMidia = { Authorization: `Bearer ${tokenStorage.getAccess() ?? ''}` };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <CabecalhoPagina titulo="Moderação" subtitulo={`Ocorrência #${id}`} aoVoltar={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 50 }}>
-          <BackLink label="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
 
           {!!erro && <Banner tipo="erro" texto={erro} />}
           {!!ok && <Banner tipo="ok" texto={ok} />}
@@ -106,7 +139,10 @@ export default function DetalheModeracao({ id }: { id: number }) {
 
           {o && (
             <>
-              <StatusBadge status={o.status} />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <StatusBadge status={o.status} />
+                {!!o.relevancia && <SeveridadeBadge relevancia={o.relevancia} />}
+              </View>
               <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, marginTop: 8 }}>{o.titulo}</Text>
               <Text style={{ color: colors.muted, marginTop: 4, marginBottom: 14 }}>
                 {o.tipo.nome}
@@ -144,6 +180,14 @@ export default function DetalheModeracao({ id }: { id: number }) {
                 </>
               )}
 
+              <Titulo>Tipo (reclassificar)</Titulo>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
+                {tipos.map((t) => (
+                  <Chip key={t.id} label={t.nome} ativo={o.tipo.id === t.id} onPress={() => reclassificar(t)} />
+                ))}
+                {salvandoTipo && <ActivityIndicator color={colors.primary} style={{ marginBottom: 8 }} />}
+              </View>
+
               <Titulo>Relevância temporal</Titulo>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
                 {RELEVANCIAS.map((r) => (
@@ -155,9 +199,12 @@ export default function DetalheModeracao({ id }: { id: number }) {
               <Titulo>Moderação</Titulo>
               {acao ? (
                 <Card>
-                  <Text style={{ fontWeight: '800', color: colors.text, marginBottom: 8 }}>{ROTULO_BOTAO_ACAO[acao]}</Text>
+                  <Text style={{ fontWeight: '800', color: colors.text, marginBottom: 8 }}>{duplicidade ? 'Marcar como duplicada' : ROTULO_BOTAO_ACAO[acao]}</Text>
+                  {duplicidade && (
+                    <Field label="Ocorrência original (id)" placeholder="Ex.: 42" value={originalId} onChangeText={setOriginalId} keyboardType="number-pad" />
+                  )}
                   <Field
-                    label={ACAO_EXIGE_JUSTIFICATIVA[acao] ? 'Justificativa (obrigatória)' : 'Justificativa (opcional)'}
+                    label={duplicidade ? 'Observação (opcional)' : ACAO_EXIGE_JUSTIFICATIVA[acao] ? 'Justificativa (obrigatória)' : 'Justificativa (opcional)'}
                     placeholder="Explique a decisão"
                     value={justificativa}
                     onChangeText={setJustificativa}
@@ -167,7 +214,7 @@ export default function DetalheModeracao({ id }: { id: number }) {
                   />
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <Button title="Confirmar" onPress={confirmar} loading={enviando} style={{ flex: 1 }} />
-                    <Button title="Cancelar" variant="outline" onPress={() => { setAcao(null); setJustificativa(''); }} style={{ flex: 1 }} />
+                    <Button title="Cancelar" variant="outline" onPress={() => { setAcao(null); setDuplicidade(false); setOriginalId(''); setJustificativa(''); }} style={{ flex: 1 }} />
                   </View>
                 </Card>
               ) : (
@@ -180,6 +227,14 @@ export default function DetalheModeracao({ id }: { id: number }) {
                       onPress={() => { setErro(''); setOk(''); setAcao(a); }}
                     />
                   ))}
+                  {acoes.includes('REJEITAR') && (
+                    <Button
+                      title="Marcar como duplicada"
+                      variant="outline"
+                      onPress={() => { setErro(''); setOk(''); setDuplicidade(true); setAcao('REJEITAR'); }}
+                    />
+                  )}
+                  <Button title="Ver como aparece ao público" variant="link" onPress={() => router.push(`/ocorrencia/${id}`)} />
                   {acoes.length === 0 && <Text style={{ color: colors.muted }}>Nenhuma ação disponível para o status {ROTULO_STATUS[o.status]}.</Text>}
                 </View>
               )}
@@ -213,7 +268,7 @@ export default function DetalheModeracao({ id }: { id: number }) {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 

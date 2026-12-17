@@ -25,7 +25,7 @@ export function useOpcoesDaBarra() {
     headerShown: false,
     tabBarActiveTintColor: colors.primary,
     tabBarInactiveTintColor: '#8A97AD',
-    tabBarLabelStyle: { fontSize: 10, fontWeight: '600' as const },
+    tabBarLabelStyle: { fontSize: 10, fontFamily: 'DMSans_500Medium' },
     tabBarStyle: { height: 62 + insets.bottom, paddingBottom: insets.bottom + 4, paddingTop: 6, borderTopColor: colors.border },
   };
 }
